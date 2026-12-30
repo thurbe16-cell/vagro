@@ -1,9 +1,10 @@
 // Primeiro acesso ou nova senha. Exige o código de ativação gerado para o e-mail autorizado.
 const url = Deno.env.get('SUPABASE_URL')!
-const chave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+// chave nova (sb_secret_…) vai só em apikey; a antiga, em JWT, também em Authorization
+const chave: string = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
 const responder = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
-const api = (caminho: string, metodo: string, corpo?: unknown) => fetch(url + caminho, { method: metodo, headers: { apikey: chave, Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })
+const api = (caminho: string, metodo: string, corpo?: unknown) => fetch(url + caminho, { method: metodo, headers: { apikey: chave, ...(chave.startsWith('sb_') ? {} : { Authorization: `Bearer ${chave}` }), 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors })

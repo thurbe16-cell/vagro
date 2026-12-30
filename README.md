@@ -4,7 +4,7 @@ Gestão rural: lavoura, gado de leite, gado de corte, financeiro, estoque, máqu
 
 ## Colocar no ar
 1. No Supabase, criar o projeto `VAgro` (região São Paulo) e aplicar, nesta ordem, `supabase/migrations/001_vagro.sql` e `002_copia_semanal.sql` (cópia de segurança todo domingo).
-2. Publicar a função `supabase/functions/ativar-acesso` com a verificação de JWT desligada: ela mesma confere o código de ativação.
+2. Publicar a função `supabase/functions/ativar-acesso` com a verificação de JWT desligada: ela mesma confere o código de ativação. As chaves novas do Supabase não são JWT, por isso a verificação da plataforma não serve aqui.
 3. Preencher `public/config.js` com o endereço do projeto e a chave pública (publishable).
 4. `npm install`, `npx vite build` e publicar a pasta `dist` (GitHub Pages ou outra hospedagem de arquivos).
 5. Gerar o código do primeiro acesso no editor SQL: `select privado.novo_codigo('consultor@exemplo.com', 'admin');`
