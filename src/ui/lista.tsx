@@ -1,0 +1,24 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { DownloadSimple, MagnifyingGlass, Plus } from '@phosphor-icons/react'
+import type { Linha } from '../lib/banco'
+import { E, nome } from '../lib/entidades'
+import { baixar, csv, useApp } from '../lib/contexto'
+import { hoje, semAcento } from '../lib/formato'
+const TOM: Record<string, string> = { Receita: 'v', Pastagem: 'v', Lavoura: 'v', Silagem: 'v', Recria: 'v', Ativa: 'v', 'Em andamento': 'v', Entrada: 'v', Venda: 'v', 'Concluída': 'v', Vendida: 'v', 'Em manutenção': 'a', Pendente: 'a', Morte: 'r' }
+/** categoria escolhida na pizza, usada ao abrir a lista de lançamentos */
+export const pre: { categoria: string } = { categoria: '' }
+export function Lista({ ent, filtro, iniciais, acao, topo, novo }: { ent: string; filtro?: (x: Linha) => boolean; iniciais?: Linha; acao?: (x: Linha) => ReactNode; topo?: (l: Linha[]) => ReactNode; novo?: string }) {
+  const { D, periodo, abrir, edita, admin, avisar } = useApp(), e = E[ent], [q, setQ] = useState(''), [f, setF] = useState<Record<string, string>>(() => { const x: Record<string, string> = {}; if (ent === 'lancamentos' && pre.categoria) x.categoria = pre.categoria; return x }), [n, setN] = useState(50), pode = edita && (!e.global || admin)
+  useEffect(() => { if (ent === 'lancamentos') pre.categoria = '' }, [ent])
+  const base = useMemo(() => D[e.tabela].filter(x => (!filtro || filtro(x)) && (!e.porData || (x.data >= periodo.de && x.data <= periodo.ate))), [D, e, filtro, periodo])
+  const l = useMemo(() => { const s = semAcento(q.trim()); return base.filter(x => {
+    for (const k in f) if (f[k]) { if (k === '_pago') { if (!x.afeta_caixa || (f[k] === 'pago') !== !!x.pago_em || (f[k] === 'vencido' && !(x.vencimento && x.vencimento < hoje()))) return false } else if (x[k] !== f[k]) return false }
+    return !s || semAcento(e.colunas.map(c => c.v(x, D)).join(' ') + ' ' + (x.observacoes ?? '') + ' ' + (x.pessoa ?? '')).includes(s) }) }, [base, q, f, D, e])
+  const botao = pode && <button className="bt p" onClick={() => abrir(ent, undefined, iniciais)}><Plus size={19} weight="bold" />{novo ?? `${e.fem ? 'Nova' : 'Novo'} ${e.um}`}</button>
+  const exportar = async () => { try { if (!await baixar(`${e.varios.replace(/ /g, '-')}.csv`, csv(e.colunas.map(c => c.r), l.map(x => e.colunas.map(c => c.v(x, D).replace('−', '-')))))) avisar('O download não está disponível nesta tela.', { erro: true }) } catch { avisar('O download não foi concluído.', { erro: true }) } }
+  return <>{topo?.(l)}<div className="folha"><div className="filtros"><div className="busca"><MagnifyingGlass size={18} /><input type="search" aria-label="Buscar" placeholder={`Buscar em ${e.varios}`} value={q} onChange={x => setQ(x.target.value)} /></div>
+    {e.filtros?.map(c => <select key={c.k} aria-label={c.r} value={f[c.k] ?? ''} onChange={x => setF({ ...f, [c.k]: x.target.value })}><option value="">{c.r}</option>{(c.ref ? D[c.ref].map(x => ({ v: x.id, r: nome(D, c.ref!, x.id) })) : f[c.k] && !c.op!.some(o => o.v === f[c.k]) && c.k !== '_pago' ? [...c.op!, { v: f[c.k], r: f[c.k] }] : c.op!).map(o => <option key={o.v} value={o.v}>{o.r}</option>)}</select>)}{botao}</div>
+    {!l.length ? <div className="vazio"><p>{base.length ? 'Nada encontrado com esses filtros.' : e.porData && D[e.tabela].some(x => !filtro || filtro(x)) ? `Sem ${e.varios} neste período. Mude o período no topo para ver os outros.` : e.vazio}</p>{base.length > 0 && <button className="bt s" onClick={() => { setQ(''); setF({}) }}>Limpar filtros</button>}</div> : <>
+      <div className="rola"><table className="cart"><thead><tr>{e.colunas.map(c => <th key={c.r} className={c.num ? 'd' : ''}>{c.r}</th>)}{acao && <th><span className="suave">Ação</span></th>}</tr></thead><tbody>{l.slice(0, n).map(x => { const t = e.colunas[0].r === 'Data' ? 1 : 0; return <tr key={x.id} className="clica" onClick={() => abrir(ent, x)}>{e.colunas.map((c, i) => { const v = c.v(x, D); return <td key={c.r} data-l={c.r} className={(c.num ? 'd ' : '') + (i === t ? 't ' : '') + (c.tom?.(x) ?? '')}>{i === t ? <button className="abre" onClick={ev => { ev.stopPropagation(); abrir(ent, x) }}>{v}</button> : c.selo && v !== '—' ? <span className={'selo ' + (TOM[v] ?? '')}>{v}</span> : <span className={c.num ? '' : 'corta'}>{c.cor?.(x) && <i className="q" style={{ background: c.cor(x)! }} />}{v}</span>}</td> })}{acao && <td className="ac" onClick={ev => ev.stopPropagation()}>{acao(x)}</td>}</tr> })}</tbody></table></div>
+      <div className="pe"><span className="suave peq">{l.length === 1 ? '1 registro' : `${l.length} registros`}</span><span>{l.length > n && <button className="bt s c" onClick={() => setN(n + 50)}>Mostrar mais</button>} <button className="bt s c" onClick={exportar}><DownloadSimple size={18} />Exportar planilha</button></span></div></>}</div></>
+}
